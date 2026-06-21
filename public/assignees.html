@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>担当者管理 | 問い合わせ管理システム</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="page-header">
+  <h1>問い合わせ管理システム</h1>
+  <nav class="header-nav">
+    <a href="index.html">問い合わせ一覧</a>
+  </nav>
+</header>
+
+<div class="container">
+
+  <div id="alertArea" class="alert alert-error" role="alert"></div>
+  <div id="successArea" class="alert alert-success" role="alert"></div>
+
+  <!-- 担当者追加フォーム -->
+  <div class="card">
+    <h2 class="section-title">担当者を登録</h2>
+    <form id="assigneeForm" class="filter-bar" novalidate>
+      <div>
+        <label for="assigneeName">担当者名 <span class="form-required">*</span></label>
+        <input
+          type="text"
+          id="assigneeName"
+          placeholder="名前を入力..."
+          class="keyword-input"
+          maxlength="100"
+          required
+        >
+      </div>
+      <div>
+        <button type="submit" class="btn btn-primary">登録</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 担当者一覧 -->
+  <div class="card">
+    <h2 class="section-title">担当者一覧</h2>
+    <div id="loadingArea" class="loading">読み込み中...</div>
+    <div id="tableWrapper" style="display:none;">
+      <table class="assignee-table">
+        <thead>
+          <tr>
+            <th style="width:80px;">ID</th>
+            <th>担当者名</th>
+          </tr>
+        </thead>
+        <tbody id="assigneeTableBody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state" style="display:none;">
+        <p>担当者が登録されていません。</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const assigneeForm  = document.getElementById('assigneeForm');
+  const assigneeName  = document.getElementById('assigneeName');
+  const alertArea     = document.getElementById('alertArea');
+  const successArea   = document.getElementById('successArea');
+  const loadingArea   = document.getElementById('loadingArea');
+  const tableWrapper  = document.getElementById('tableWrapper');
+  const tableBody     = document.getElementById('assigneeTableBody');
+  const emptyState    = document.getElementById('emptyState');
+
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showError(msg) {
+    successArea.classList.remove('show');
+    alertArea.textContent = msg;
+    alertArea.classList.add('show');
+  }
+
+  function hideError() {
+    alertArea.classList.remove('show');
+  }
+
+  function showSuccess(msg) {
+    alertArea.classList.remove('show');
+    successArea.textContent = msg;
+    successArea.classList.add('show');
+    // 3秒後に自動で消す
+    setTimeout(() => successArea.classList.remove('show'), 3000);
+  }
+
+  async function loadAssignees() {
+    hideError();
+    loadingArea.style.display = 'block';
+    tableWrapper.style.display = 'none';
+
+    try {
+      const res = await fetch('/api/assignees');
+      if (!res.ok) throw new Error(`担当者一覧の取得に失敗しました (HTTP ${res.status})`);
+      const assignees = await res.json();
+
+      tableBody.innerHTML = '';
+
+      if (assignees.length === 0) {
+        emptyState.style.display = 'block';
+      } else {
+        emptyState.style.display = 'none';
+        assignees.forEach(a => {
+          const tr = document.createElement('tr');
+          const tdId   = document.createElement('td');
+          const tdName = document.createElement('td');
+          tdId.textContent   = a.id;
+          tdName.textContent = a.name;
+          tr.appendChild(tdId);
+          tr.appendChild(tdName);
+          tableBody.appendChild(tr);
+        });
+      }
+    } catch (err) {
+      showError('担当者一覧の読み込みに失敗しました: ' + err.message);
+    } finally {
+      loadingArea.style.display = 'none';
+      tableWrapper.style.display = 'block';
+    }
+  }
+
+  assigneeForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = assigneeName.value.trim();
+    if (!name) {
+      showError('担当者名を入力してください。');
+      assigneeName.focus();
+      return;
+    }
+
+    hideError();
+    const submitBtn = assigneeForm.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+
+    try {
+      const res = await fetch('/api/assignees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        const msg = (errJson && errJson.error) ? errJson.error : `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      assigneeName.value = '';
+      showSuccess(`「${name}」を登録しました。`);
+      await loadAssignees();
+    } catch (err) {
+      showError('担当者の登録に失敗しました: ' + err.message);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  loadAssignees();
+</script>
+
+</body>
+</html>

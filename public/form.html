@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>問い合わせ登録 | 問い合わせ管理システム</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="page-header">
+  <h1>問い合わせ管理システム</h1>
+</header>
+
+<div class="container">
+
+  <div class="action-bar">
+    <a href="index.html" class="btn btn-secondary">← 一覧に戻る</a>
+  </div>
+
+  <div class="card">
+    <h2 class="section-title">新しい問い合わせを登録</h2>
+
+    <div id="alertArea" class="alert" role="alert"></div>
+
+    <form id="inquiryForm" novalidate>
+      <div class="form-group">
+        <label for="title">タイトル<span class="form-required">*</span></label>
+        <input type="text" id="title" name="title" placeholder="問い合わせのタイトルを入力してください" maxlength="200">
+      </div>
+
+      <div class="form-group">
+        <label for="body">本文<span class="form-required">*</span></label>
+        <textarea id="body" name="body" placeholder="問い合わせの内容を入力してください"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="assignee">担当者</label>
+        <select id="assignee" name="assignee_id">
+          <option value="">未割当（選択しない）</option>
+        </select>
+      </div>
+
+      <div style="display:flex; gap:10px;">
+        <button type="submit" id="submitBtn" class="btn btn-primary">登録する</button>
+        <a href="index.html" class="btn btn-secondary">キャンセル</a>
+      </div>
+    </form>
+  </div>
+
+</div>
+
+<script>
+  const form       = document.getElementById('inquiryForm');
+  const titleInput = document.getElementById('title');
+  const bodyInput  = document.getElementById('body');
+  const assigneeSelect = document.getElementById('assignee');
+  const submitBtn  = document.getElementById('submitBtn');
+  const alertArea  = document.getElementById('alertArea');
+
+  function showAlert(msg, type) {
+    alertArea.textContent = msg;
+    alertArea.className = 'alert alert-' + type + ' show';
+  }
+
+  function hideAlert() {
+    alertArea.className = 'alert';
+  }
+
+  async function loadAssignees() {
+    try {
+      const res = await fetch('/api/assignees');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const assignees = await res.json();
+      assignees.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = a.name;
+        assigneeSelect.appendChild(opt);
+      });
+    } catch (err) {
+      showAlert('担当者一覧の読み込みに失敗しました: ' + err.message, 'error');
+    }
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert();
+
+    const title = titleInput.value.trim();
+    const body  = bodyInput.value.trim();
+
+    if (!title) {
+      showAlert('タイトルは必須です。', 'error');
+      titleInput.focus();
+      return;
+    }
+    if (!body) {
+      showAlert('本文は必須です。', 'error');
+      bodyInput.focus();
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = '登録中...';
+
+    const payload = { title, body };
+    const assigneeId = assigneeSelect.value;
+    if (assigneeId) {
+      payload.assignee_id = Number(assigneeId);
+    }
+
+    try {
+      const res = await fetch('/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try {
+          const errData = await res.json();
+          if (errData.error) errMsg = errData.error;
+        } catch (_) { /* ignore */ }
+        throw new Error(errMsg);
+      }
+
+      showAlert('問い合わせを登録しました。一覧画面に移動します...', 'success');
+      setTimeout(() => {
+        window.location.href = 'index.html';
+      }, 1000);
+    } catch (err) {
+      showAlert('登録に失敗しました: ' + err.message, 'error');
+      submitBtn.disabled = false;
+      submitBtn.textContent = '登録する';
+    }
+  });
+
+  loadAssignees();
+</script>
+
+</body>
+</html>

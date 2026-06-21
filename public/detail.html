@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>問い合わせ詳細 | 問い合わせ管理システム</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="page-header">
+  <h1>問い合わせ管理システム</h1>
+</header>
+
+<div class="container">
+
+  <div class="action-bar">
+    <a href="index.html" class="btn btn-secondary">← 一覧に戻る</a>
+    <div class="spacer"></div>
+    <button id="deleteBtn" class="btn btn-danger" style="display:none;">削除する</button>
+  </div>
+
+  <div id="alertArea" class="alert" role="alert"></div>
+  <div id="loadingArea" class="loading">読み込み中...</div>
+
+  <!-- 問い合わせ詳細カード -->
+  <div id="detailCard" class="card" style="display:none;">
+    <h2 id="detailTitle" class="section-title" style="font-size:18px; border:none; padding:0; margin-bottom:16px;"></h2>
+
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">ID</span>
+        <span class="meta-value" id="detailId"></span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">登録日時</span>
+        <span class="meta-value" id="detailCreatedAt"></span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">更新日時</span>
+        <span class="meta-value" id="detailUpdatedAt"></span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">現在のステータス</span>
+        <span class="meta-value" id="detailStatus"></span>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <div class="meta-label" style="margin-bottom:8px; font-size:11px; font-weight:600; text-transform:uppercase; color:#6b7280; letter-spacing:0.05em;">本文</div>
+      <pre id="detailBody" class="inquiry-body-text"></pre>
+    </div>
+  </div>
+
+  <!-- 更新フォームカード -->
+  <div id="updateCard" class="card" style="display:none;">
+    <h3 class="section-title">ステータス・担当者の変更</h3>
+
+    <div id="updateAlertArea" class="alert" role="alert"></div>
+
+    <div class="form-group">
+      <label>ステータス変更</label>
+      <div class="status-actions" id="statusActions"></div>
+      <small id="statusNote" style="color:#6b7280; font-size:12px;"></small>
+    </div>
+
+    <div class="form-group">
+      <label for="assigneeSelect">担当者</label>
+      <select id="assigneeSelect">
+        <option value="">未割当</option>
+      </select>
+    </div>
+
+    <button id="updateAssigneeBtn" class="btn btn-primary btn-sm">担当者を更新</button>
+  </div>
+
+  <!-- コメントカード -->
+  <div id="commentCard" class="card" style="display:none;">
+    <h3 class="section-title">コメント</h3>
+
+    <div id="commentAlertArea" class="alert" role="alert"></div>
+
+    <ul id="commentList" class="comment-list"></ul>
+    <div id="commentEmpty" class="comment-empty" style="display:none;">コメントはまだありません。</div>
+
+    <div class="form-group" style="margin-top:16px; margin-bottom:8px;">
+      <label for="commentBody">コメントを追加</label>
+      <textarea id="commentBody" placeholder="コメントを入力してください"></textarea>
+    </div>
+    <button id="addCommentBtn" class="btn btn-primary btn-sm">コメントを投稿</button>
+  </div>
+
+</div>
+
+<script>
+  // ============================================================
+  // ユーティリティ
+  // ============================================================
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    return d.toLocaleString('ja-JP', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  function statusBadgeHtml(status) {
+    const map = {
+      '未対応': 'badge-open',
+      '対応中': 'badge-inprogress',
+      '完了':   'badge-closed'
+    };
+    return `<span class="badge ${map[status] || ''}">${escapeHtml(status)}</span>`;
+  }
+
+  function showAlert(el, msg, type) {
+    el.textContent = msg;
+    el.className = 'alert alert-' + type + ' show';
+  }
+
+  function hideAlert(el) {
+    el.className = 'alert';
+  }
+
+  // ============================================================
+  // IDの取得
+  // ============================================================
+  const params = new URLSearchParams(window.location.search);
+  const inquiryId = params.get('id');
+
+  const alertArea       = document.getElementById('alertArea');
+  const loadingArea     = document.getElementById('loadingArea');
+  const detailCard      = document.getElementById('detailCard');
+  const updateCard      = document.getElementById('updateCard');
+  const commentCard     = document.getElementById('commentCard');
+  const deleteBtn       = document.getElementById('deleteBtn');
+  const updateAlertArea = document.getElementById('updateAlertArea');
+  const commentAlertArea = document.getElementById('commentAlertArea');
+
+  if (!inquiryId) {
+    loadingArea.style.display = 'none';
+    showAlert(alertArea, 'URLに問い合わせIDが指定されていません。', 'error');
+  } else {
+    init();
+  }
+
+  // ============================================================
+  // 初期化
+  // ============================================================
+  let currentInquiry = null;
+
+  async function init() {
+    try {
+      await Promise.all([
+        loadInquiry(),
+        loadAssignees()
+      ]);
+      await loadComments();
+    } catch (err) {
+      // 個別エラーは各関数内でハンドリング済み
+    } finally {
+      loadingArea.style.display = 'none';
+    }
+  }
+
+  // ============================================================
+  // 問い合わせ詳細の取得・表示
+  // ============================================================
+  async function loadInquiry() {
+    const res = await fetch(`/api/inquiries/${inquiryId}`);
+    if (!res.ok) {
+      const msg = res.status === 404
+        ? '指定された問い合わせが見つかりません。'
+        : `問い合わせ詳細の取得に失敗しました (HTTP ${res.status})`;
+      showAlert(alertArea, msg, 'error');
+      throw new Error(msg);
+    }
+    currentInquiry = await res.json();
+    renderInquiry(currentInquiry);
+  }
+
+  function renderInquiry(inq) {
+    document.title = `${escapeHtml(inq.title)} | 問い合わせ管理システム`;
+    document.getElementById('detailTitle').textContent = inq.title;
+    document.getElementById('detailId').textContent = '#' + inq.id;
+    document.getElementById('detailCreatedAt').textContent = formatDate(inq.created_at);
+    document.getElementById('detailUpdatedAt').textContent = formatDate(inq.updated_at);
+    document.getElementById('detailStatus').innerHTML = statusBadgeHtml(inq.status);
+    document.getElementById('detailBody').textContent = inq.body;
+
+    detailCard.style.display = 'block';
+    updateCard.style.display = 'block';
+    commentCard.style.display = 'block';
+    deleteBtn.style.display = 'inline-block';
+
+    renderStatusActions(inq.status);
+  }
+
+  // ============================================================
+  // ステータス変更ボタン（状態遷移ルール）
+  // ============================================================
+  // 未対応 → 対応中
+  // 対応中 → 完了
+  // 完了   → 対応中（再対応）
+  // 完了   → 未対応 は不可
+  function renderStatusActions(status) {
+    const container = document.getElementById('statusActions');
+    const note      = document.getElementById('statusNote');
+    container.innerHTML = '';
+
+    const transitions = {
+      '未対応': [{ label: '対応中にする', next: '対応中', cls: 'btn-warning' }],
+      '対応中': [{ label: '完了にする',   next: '完了',   cls: 'btn-success' }],
+      '完了':   [{ label: '再対応（対応中に戻す）', next: '対応中', cls: 'btn-warning' }]
+    };
+
+    const available = transitions[status] || [];
+
+    if (available.length === 0) {
+      note.textContent = '変更できるステータスはありません。';
+      return;
+    }
+
+    note.textContent = status === '完了'
+      ? '※「完了」→「未対応」への変更はできません。'
+      : '';
+
+    available.forEach(t => {
+      const btn = document.createElement('button');
+      btn.className = `btn ${t.cls} btn-sm`;
+      btn.textContent = t.label;
+      btn.addEventListener('click', () => changeStatus(t.next));
+      container.appendChild(btn);
+    });
+  }
+
+  async function changeStatus(newStatus) {
+    hideAlert(updateAlertArea);
+    try {
+      const res = await fetch(`/api/inquiries/${inquiryId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try { const d = await res.json(); if (d.error) errMsg = d.error; } catch (_) {}
+        throw new Error(errMsg);
+      }
+      currentInquiry = await res.json();
+      renderInquiry(currentInquiry);
+      showAlert(updateAlertArea, `ステータスを「${newStatus}」に変更しました。`, 'success');
+    } catch (err) {
+      showAlert(updateAlertArea, 'ステータス変更に失敗しました: ' + err.message, 'error');
+    }
+  }
+
+  // ============================================================
+  // 担当者一覧の取得・セレクト構築
+  // ============================================================
+  async function loadAssignees() {
+    const res = await fetch('/api/assignees');
+    if (!res.ok) {
+      showAlert(updateAlertArea, `担当者一覧の取得に失敗しました (HTTP ${res.status})`, 'error');
+      return;
+    }
+    const assignees = await res.json();
+    const sel = document.getElementById('assigneeSelect');
+    sel.innerHTML = '<option value="">未割当</option>';
+    assignees.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = a.name;
+      sel.appendChild(opt);
+    });
+
+    // 現在の担当者を選択状態にする（inquiryが先に読まれていれば）
+    if (currentInquiry && currentInquiry.assignee_id) {
+      sel.value = String(currentInquiry.assignee_id);
+    }
+  }
+
+  // 担当者更新
+  document.getElementById('updateAssigneeBtn').addEventListener('click', async () => {
+    hideAlert(updateAlertArea);
+    const assigneeId = document.getElementById('assigneeSelect').value;
+    const payload = { assignee_id: assigneeId ? Number(assigneeId) : null };
+    try {
+      const res = await fetch(`/api/inquiries/${inquiryId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try { const d = await res.json(); if (d.error) errMsg = d.error; } catch (_) {}
+        throw new Error(errMsg);
+      }
+      currentInquiry = await res.json();
+      showAlert(updateAlertArea, '担当者を更新しました。', 'success');
+    } catch (err) {
+      showAlert(updateAlertArea, '担当者の更新に失敗しました: ' + err.message, 'error');
+    }
+  });
+
+  // ============================================================
+  // コメント一覧の取得・表示
+  // ============================================================
+  async function loadComments() {
+    const res = await fetch(`/api/inquiries/${inquiryId}/comments`);
+    if (!res.ok) {
+      showAlert(commentAlertArea, `コメント一覧の取得に失敗しました (HTTP ${res.status})`, 'error');
+      return;
+    }
+    const comments = await res.json();
+    renderComments(comments);
+  }
+
+  function renderComments(comments) {
+    const list  = document.getElementById('commentList');
+    const empty = document.getElementById('commentEmpty');
+    list.innerHTML = '';
+
+    if (comments.length === 0) {
+      empty.style.display = 'block';
+      return;
+    }
+
+    empty.style.display = 'none';
+    comments.forEach(c => {
+      const li = document.createElement('li');
+      li.className = 'comment-item';
+      li.innerHTML = `
+        <div class="comment-body">${escapeHtml(c.body)}</div>
+        <div class="comment-meta">${formatDate(c.created_at)}</div>
+      `;
+      list.appendChild(li);
+    });
+  }
+
+  // コメント追加
+  document.getElementById('addCommentBtn').addEventListener('click', async () => {
+    hideAlert(commentAlertArea);
+    const body = document.getElementById('commentBody').value.trim();
+    if (!body) {
+      showAlert(commentAlertArea, 'コメントを入力してください。', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('addCommentBtn');
+    btn.disabled = true;
+    btn.textContent = '投稿中...';
+
+    try {
+      const res = await fetch(`/api/inquiries/${inquiryId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body })
+      });
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try { const d = await res.json(); if (d.error) errMsg = d.error; } catch (_) {}
+        throw new Error(errMsg);
+      }
+      document.getElementById('commentBody').value = '';
+      await loadComments();
+      showAlert(commentAlertArea, 'コメントを投稿しました。', 'success');
+    } catch (err) {
+      showAlert(commentAlertArea, 'コメントの投稿に失敗しました: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'コメントを投稿';
+    }
+  });
+
+  // ============================================================
+  // 削除
+  // ============================================================
+  deleteBtn.addEventListener('click', async () => {
+    const confirmed = window.confirm('この問い合わせを削除しますか？\nこの操作は取り消せません。');
+    if (!confirmed) return;
+
+    deleteBtn.disabled = true;
+    deleteBtn.textContent = '削除中...';
+
+    try {
+      const res = await fetch(`/api/inquiries/${inquiryId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try { const d = await res.json(); if (d.error) errMsg = d.error; } catch (_) {}
+        throw new Error(errMsg);
+      }
+      window.location.href = 'index.html';
+    } catch (err) {
+      showAlert(alertArea, '削除に失敗しました: ' + err.message, 'error');
+      deleteBtn.disabled = false;
+      deleteBtn.textContent = '削除する';
+    }
+  });
+</script>
+
+</body>
+</html>

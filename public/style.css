@@ -1,0 +1,560 @@
+/* ============================================================
+   共通リセット・ベース
+   ============================================================ */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
+  font-size: 14px;
+  background: #f0f2f5;
+  color: #333;
+}
+
+a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* ============================================================
+   レイアウト
+   ============================================================ */
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+
+/* ============================================================
+   ヘッダー
+   ============================================================ */
+.page-header {
+  background: #1e3a5f;
+  color: #fff;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ============================================================
+   カード
+   ============================================================ */
+.card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+
+/* ============================================================
+   ボタン
+   ============================================================ */
+.btn {
+  display: inline-block;
+  padding: 8px 18px;
+  border-radius: 4px;
+  border: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  transition: opacity 0.15s;
+}
+
+.btn:hover {
+  opacity: 0.85;
+}
+
+.btn-primary {
+  background: #2563eb;
+  color: #fff;
+}
+
+.btn-secondary {
+  background: #6b7280;
+  color: #fff;
+}
+
+.btn-success {
+  background: #16a34a;
+  color: #fff;
+}
+
+.btn-warning {
+  background: #d97706;
+  color: #fff;
+}
+
+.btn-danger {
+  background: #dc2626;
+  color: #fff;
+}
+
+.btn-sm {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+
+/* ============================================================
+   フィルターバー（一覧画面）
+   ============================================================ */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.filter-bar label {
+  font-weight: 500;
+  margin-right: 4px;
+}
+
+.filter-bar select {
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 13px;
+  min-width: 120px;
+}
+
+.filter-bar .actions {
+  margin-left: auto;
+}
+
+/* ============================================================
+   テーブル
+   ============================================================ */
+.inquiry-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.inquiry-table th,
+.inquiry-table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.inquiry-table th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #4b5563;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.inquiry-table tbody tr {
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.inquiry-table tbody tr:hover {
+  background: #eff6ff;
+}
+
+/* ============================================================
+   ステータスバッジ
+   ============================================================ */
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-open {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.badge-inprogress {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-closed {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+/* ============================================================
+   フォーム
+   ============================================================ */
+.form-group {
+  margin-bottom: 18px;
+}
+
+.form-group label {
+  display: block;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.form-group input[type="text"],
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+  background: #fff;
+  color: #111;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.form-group input[type="text"]:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+}
+
+.form-group textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.form-required {
+  color: #dc2626;
+  margin-left: 2px;
+}
+
+/* ============================================================
+   アラート / メッセージ
+   ============================================================ */
+.alert {
+  padding: 10px 16px;
+  border-radius: 4px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  display: none;
+}
+
+.alert.show {
+  display: block;
+}
+
+.alert-error {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+
+.alert-success {
+  background: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+/* ============================================================
+   詳細画面 - メタ情報
+   ============================================================ */
+.meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
+.meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meta-item .meta-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #6b7280;
+  letter-spacing: 0.05em;
+}
+
+.meta-item .meta-value {
+  font-size: 14px;
+  color: #111;
+}
+
+/* ============================================================
+   ステータス変更ボタンエリア
+   ============================================================ */
+.status-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+/* ============================================================
+   コメントセクション
+   ============================================================ */
+.comment-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.comment-item {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+
+.comment-item .comment-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+}
+
+.comment-item .comment-meta {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.comment-empty {
+  color: #9ca3af;
+  font-style: italic;
+  font-size: 13px;
+}
+
+/* ============================================================
+   セクション見出し
+   ============================================================ */
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e3a5f;
+  border-bottom: 2px solid #e5e7eb;
+  padding-bottom: 8px;
+  margin: 0 0 16px;
+}
+
+/* ============================================================
+   問い合わせ本文
+   ============================================================ */
+.inquiry-body-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.7;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 12px 16px;
+  margin: 0;
+}
+
+/* ============================================================
+   ページアクションバー
+   ============================================================ */
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.action-bar .spacer {
+  flex: 1;
+}
+
+/* ============================================================
+   空状態
+   ============================================================ */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: #6b7280;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* ============================================================
+   ローディング
+   ============================================================ */
+.loading {
+  text-align: center;
+  padding: 32px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* ============================================================
+   ヘッダーナビゲーション
+   ============================================================ */
+.header-nav {
+  margin-left: auto;
+}
+
+.header-nav a {
+  color: #bfdbfe;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border: 1px solid #3b82f6;
+  border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.header-nav a:hover {
+  background: #2563eb;
+  color: #fff;
+  text-decoration: none;
+}
+
+/* ============================================================
+   ステータス集計ダッシュボード
+   ============================================================ */
+.summary-dashboard {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.summary-card {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.10);
+  font-weight: 600;
+}
+
+.summary-card-open {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-left: 4px solid #b91c1c;
+}
+
+.summary-card-inprogress {
+  background: #fef3c7;
+  color: #92400e;
+  border-left: 4px solid #d97706;
+}
+
+.summary-card-closed {
+  background: #d1fae5;
+  color: #065f46;
+  border-left: 4px solid #16a34a;
+}
+
+.summary-label {
+  font-size: 13px;
+  flex: 1;
+}
+
+.summary-count {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.summary-unit {
+  font-size: 12px;
+  font-weight: 500;
+  align-self: flex-end;
+  padding-bottom: 2px;
+}
+
+/* ============================================================
+   キーワード検索（フィルターバー内）
+   ============================================================ */
+.keyword-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyword-input {
+  padding: 6px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  font-size: 13px;
+  min-width: 160px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.keyword-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+}
+
+/* ============================================================
+   ページネーション
+   ============================================================ */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px 0 4px;
+  border-top: 1px solid #e5e7eb;
+  margin-top: 12px;
+}
+
+.page-info {
+  font-size: 13px;
+  color: #4b5563;
+  font-weight: 500;
+  min-width: 90px;
+  text-align: center;
+}
+
+/* ============================================================
+   担当者管理テーブル
+   ============================================================ */
+.assignee-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.assignee-table th,
+.assignee-table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.assignee-table th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #4b5563;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}

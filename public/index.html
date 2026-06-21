@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>問い合わせ一覧 | 問い合わせ管理システム</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="page-header">
+  <h1>問い合わせ管理システム</h1>
+  <nav class="header-nav">
+    <a href="assignees.html">担当者管理</a>
+  </nav>
+</header>
+
+<div class="container">
+
+  <div id="alertArea" class="alert alert-error" role="alert"></div>
+
+  <!-- ステータス集計ダッシュボード -->
+  <div id="summaryDashboard" class="summary-dashboard">
+    <div class="summary-card summary-card-open">
+      <span class="summary-label">未対応</span>
+      <span class="summary-count" id="summaryOpen">-</span>
+      <span class="summary-unit">件</span>
+    </div>
+    <div class="summary-card summary-card-inprogress">
+      <span class="summary-label">対応中</span>
+      <span class="summary-count" id="summaryInprogress">-</span>
+      <span class="summary-unit">件</span>
+    </div>
+    <div class="summary-card summary-card-closed">
+      <span class="summary-label">完了</span>
+      <span class="summary-count" id="summaryClosed">-</span>
+      <span class="summary-unit">件</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="filter-bar">
+      <div>
+        <label for="filterStatus">ステータス</label>
+        <select id="filterStatus">
+          <option value="">すべて</option>
+          <option value="未対応">未対応</option>
+          <option value="対応中">対応中</option>
+          <option value="完了">完了</option>
+        </select>
+      </div>
+      <div>
+        <label for="filterAssignee">担当者</label>
+        <select id="filterAssignee">
+          <option value="">すべて</option>
+        </select>
+      </div>
+      <div class="keyword-search">
+        <label for="filterKeyword">キーワード</label>
+        <input type="text" id="filterKeyword" placeholder="タイトルで検索..." class="keyword-input">
+        <button id="searchBtn" class="btn btn-secondary btn-sm">検索</button>
+      </div>
+      <div class="actions">
+        <a href="form.html" class="btn btn-primary">＋ 新しい問い合わせを登録</a>
+      </div>
+    </div>
+
+    <div id="loadingArea" class="loading">読み込み中...</div>
+    <div id="tableWrapper" style="display:none;">
+      <table class="inquiry-table">
+        <thead>
+          <tr>
+            <th style="width:60px;">ID</th>
+            <th>タイトル</th>
+            <th style="width:100px;">ステータス</th>
+            <th style="width:120px;">担当者</th>
+            <th style="width:150px;">登録日時</th>
+          </tr>
+        </thead>
+        <tbody id="inquiryTableBody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state" style="display:none;">
+        <p>該当する問い合わせはありません。</p>
+      </div>
+    </div>
+
+    <!-- ページネーション UI -->
+    <div id="paginationArea" class="pagination-bar" style="display:none;">
+      <button id="prevBtn" class="btn btn-secondary btn-sm" disabled>前へ</button>
+      <span id="pageInfo" class="page-info">1 / 1 ページ</span>
+      <button id="nextBtn" class="btn btn-secondary btn-sm" disabled>次へ</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const filterStatus   = document.getElementById('filterStatus');
+  const filterAssignee = document.getElementById('filterAssignee');
+  const filterKeyword  = document.getElementById('filterKeyword');
+  const searchBtn      = document.getElementById('searchBtn');
+  const alertArea      = document.getElementById('alertArea');
+  const loadingArea    = document.getElementById('loadingArea');
+  const tableWrapper   = document.getElementById('tableWrapper');
+  const tableBody      = document.getElementById('inquiryTableBody');
+  const emptyState     = document.getElementById('emptyState');
+  const paginationArea = document.getElementById('paginationArea');
+  const prevBtn        = document.getElementById('prevBtn');
+  const nextBtn        = document.getElementById('nextBtn');
+  const pageInfo       = document.getElementById('pageInfo');
+
+  let currentPage = 1;
+  let totalPages  = 1;
+
+  function showError(msg) {
+    alertArea.textContent = msg;
+    alertArea.classList.add('show');
+  }
+
+  function hideError() {
+    alertArea.classList.remove('show');
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    return d.toLocaleString('ja-JP', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+
+  function statusBadge(status) {
+    const map = {
+      '未対応': 'badge-open',
+      '対応中': 'badge-inprogress',
+      '完了':   'badge-closed'
+    };
+    const cls = map[status] || '';
+    return `<span class="badge ${cls}">${escapeHtml(status)}</span>`;
+  }
+
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function loadSummary() {
+    try {
+      const res = await fetch('/api/inquiries/summary');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      document.getElementById('summaryOpen').textContent       = data['未対応'] ?? 0;
+      document.getElementById('summaryInprogress').textContent = data['対応中'] ?? 0;
+      document.getElementById('summaryClosed').textContent     = data['完了']   ?? 0;
+    } catch (err) {
+      // サマリー取得失敗は非致命的エラーとして表示を省略（件数を ? で示す）
+      document.getElementById('summaryOpen').textContent       = '?';
+      document.getElementById('summaryInprogress').textContent = '?';
+      document.getElementById('summaryClosed').textContent     = '?';
+    }
+  }
+
+  async function loadAssignees() {
+    try {
+      const res = await fetch('/api/assignees');
+      if (!res.ok) throw new Error(`担当者一覧の取得に失敗しました (HTTP ${res.status})`);
+      const assignees = await res.json();
+      filterAssignee.innerHTML = '<option value="">すべて</option>';
+      assignees.forEach(a => {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = a.name;
+        filterAssignee.appendChild(opt);
+      });
+    } catch (err) {
+      showError('担当者一覧の読み込みに失敗しました: ' + err.message);
+    }
+  }
+
+  async function loadInquiries() {
+    hideError();
+    loadingArea.style.display = 'block';
+    tableWrapper.style.display = 'none';
+    paginationArea.style.display = 'none';
+
+    const params = new URLSearchParams();
+    if (filterStatus.value)   params.set('status',      filterStatus.value);
+    if (filterAssignee.value) params.set('assignee_id', filterAssignee.value);
+    if (filterKeyword.value.trim()) params.set('keyword', filterKeyword.value.trim());
+    params.set('page', String(currentPage));
+
+    try {
+      const url = '/api/inquiries' + (params.toString() ? '?' + params.toString() : '');
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`問い合わせ一覧の取得に失敗しました (HTTP ${res.status})`);
+      const json = await res.json();
+
+      // レスポンスがページネーション形式か配列かを判別する
+      const inquiries = Array.isArray(json) ? json : (json.data || []);
+      totalPages = json.totalPages || 1;
+      currentPage = json.page || currentPage;
+
+      tableBody.innerHTML = '';
+
+      if (inquiries.length === 0) {
+        emptyState.style.display = 'block';
+      } else {
+        emptyState.style.display = 'none';
+        inquiries.forEach(inq => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${escapeHtml(String(inq.id))}</td>
+            <td>${escapeHtml(inq.title)}</td>
+            <td>${statusBadge(inq.status)}</td>
+            <td>${escapeHtml(inq.assignee_name || '未割当')}</td>
+            <td>${formatDate(inq.created_at)}</td>
+          `;
+          tr.addEventListener('click', () => {
+            window.location.href = `detail.html?id=${inq.id}`;
+          });
+          tableBody.appendChild(tr);
+        });
+      }
+
+      // ページネーション表示を更新する
+      if (totalPages > 1) {
+        pageInfo.textContent = `${currentPage} / ${totalPages} ページ`;
+        prevBtn.disabled = (currentPage <= 1);
+        nextBtn.disabled = (currentPage >= totalPages);
+        paginationArea.style.display = 'flex';
+      }
+    } catch (err) {
+      showError('問い合わせ一覧の読み込みに失敗しました: ' + err.message);
+    } finally {
+      loadingArea.style.display = 'none';
+      tableWrapper.style.display = 'block';
+    }
+
+    // フィルター変更のたびにサマリーも更新する
+    await loadSummary();
+  }
+
+  function resetAndLoad() {
+    currentPage = 1;
+    loadInquiries();
+  }
+
+  filterStatus.addEventListener('change', resetAndLoad);
+  filterAssignee.addEventListener('change', resetAndLoad);
+
+  searchBtn.addEventListener('click', resetAndLoad);
+  filterKeyword.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') resetAndLoad();
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (currentPage > 1) {
+      currentPage--;
+      loadInquiries();
+    }
+  });
+
+  nextBtn.addEventListener('click', () => {
+    if (currentPage < totalPages) {
+      currentPage++;
+      loadInquiries();
+    }
+  });
+
+  (async () => {
+    await loadAssignees();
+    await loadInquiries();
+  })();
+</script>
+
+</body>
+</html>
